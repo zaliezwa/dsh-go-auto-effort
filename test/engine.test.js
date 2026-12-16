@@ -1,0 +1,280 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { AutoEffortEngine } from "../lib/engine.js";
+import { StateStore } from "../lib/store.js";
+
+const EFFORTS = [
+  { id: "off", name: "Off" },
+  { id: "low", name: "Low" },
+  { id: "high", name: "High" },
+  { id: "max", name: "Max" },
+];
+
+function harness(options = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "auto-effort-engine-"));
+  const store = new StateStore(join(dir, "state.json"));
+  if (options.auto !== false) store.setAuto(true);
+  const listeners = new Map();
+  let planActive = options.planActive === true;
+  let messageSeq = 0;
+
+  const emit = (name, ...args) => {
+    for (const listener of [...(listeners.get(name) ?? [])]) listener(...args);
+  };
+
+  let selection = {
+    provider: "mock",
+    model: "mock-model",
+    reasoningEffort: options.initialEffort ?? "high",
+  };
+
+  const session = {
+    id: "session-1",
+    header: {},
+    requestHeader: () => ({ config: { ...selection } }),
+  };
+
+  const planMode = { get: () => ({ active: planActive }) };
+  const agent = {
+    id: "session-1",
+    status: options.status ?? "idle",
+    session,
+    inbox: { nextTurn: [], nextStep: [] },
+    ctx: { get: (name) => (name === "planMode" ? planMode : undefined) },
+    model: {
+      current: () => ({ ...selection }),
+      select(next) {
+        if (
+          next.provider === selection.provider &&
+          next.model === selection.model &&
+          (next.reasoningEffort ?? undefined) === (selection.reasoningEffort ?? undefined)
+        ) {
+          return;
+        }
+        selection = {
+          provider: next.provider,
+          model: next.model,
+          ...(next.reasoningEffort === undefined ? {} : { reasoningEffort: next.reasoningEffort }),
+        };
+        emit("session/event", session, { type: "model/selection", data: { ...selection } });
+      },
+    },
+  };
+
+  const agentsService = {
+    roots: () => (options.nonRoot ? [] : [agent]),
+    get: (id) => (id === agent.id ? agent : undefined),
+  };
+
+  const ctx = {
+    agents: agentsService,
+    llm: {
+      async resolveModelInfo() {
+        if (options.unsupported) return { id: selection.model, name: "Mock" };
+        return {
+          id: selection.model,
+          name: "Mock",
+          reasoning: {
+            efforts: options.efforts ?? EFFORTS,
+            defaultEffort: "high",
+          },
+        };
+      },
+    },
+    get: () => undefined,
+    on(name, listener) {
+      const set = listeners.get(name) ?? new Set();
+      set.add(listener);
+      listeners.set(name, set);
+      return () => set.delete(listener);
+    },
+    logger: { warn: () => {}, debug: () => {} },
+  };
+
+  let changes = 0;
+  const engine = new AutoEffortEngine(ctx, store, () => {
+    changes += 1;
+  });
+  engine.start();
+
+  const setPlanMode = (value) => {
+    planActive = value;
+  };
+  const setCurrent = (value) => {
+    selection = { ...value };
+  };
+  const current = () => ({ ...selection });
+  const send = (text, extra = {}) => {
+    const message = {
+      id: `message-${++messageSeq}`,
+      role: "user",
+      source: { kind: "user" },
+      content: [{ type: "text", text }, ...(extra.content ?? [])],
+    };
+    agent.inbox.nextTurn = [message];
+    emit("agent/inbox/inserted", { agent, message });
+    return message;
+  };
+  const queue = (texts) => {
+    const messages = texts.map((text) => ({
+      id: `message-${++messageSeq}`,
+      role: "user",
+      source: { kind: "user" },
+      content: [{ type: "text", text }],
+    }));
+    agent.inbox.nextTurn = messages;
+    if (messages[0]) emit("agent/inbox/inserted", { agent, message: messages[0] });
+    return messages;
+  };
+  const manual = (next) => agent.model.select(next);
+
+  return {
+    agent,
+    engine,
+    store,
+    send,
+    queue,
+    current,
+    changes: () => changes,
+    setPlanMode,
+    setCurrent,
+    manual,
+    async warm() {
+      await engine.ensureCapabilitiesForSession(agent.id);
+    },
+    dispose() {
+      engine.stop();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+test("plan mode selects the highest level and a simple message selects the lowest", async () => {
+  const h = harness({ initialEffort: "high" });
+  try {
+    await h.warm();
+    h.setPlanMode(true);
+    h.send("你好");
+    assert.equal(h.current().reasoningEffort, "max");
+    assert.equal(h.store.isPaused("session-1"), false);
+
+    h.setPlanMode(false);
+    h.setCurrent({ provider: "mock", model: "mock-model", reasoningEffort: "high" });
+    h.send("你好");
+    assert.equal(h.current().reasoningEffort, "low");
+    assert.equal(h.store.isPaused("session-1"), false);
+  } finally {
+    h.dispose();
+  }
+});
+
+test("normal work uses high and never changes the model route", async () => {
+  const h = harness({ initialEffort: "low" });
+  try {
+    await h.warm();
+    h.send("帮我修复这个 bug");
+    assert.deepEqual(h.current(), { provider: "mock", model: "mock-model", reasoningEffort: "high" });
+  } finally {
+    h.dispose();
+  }
+});
+
+test("auto off or an unsupported model leaves the selection untouched", async () => {
+  const off = harness({ auto: false, initialEffort: "high", planActive: true });
+  try {
+    await off.warm();
+    off.send("你好");
+    assert.equal(off.current().reasoningEffort, "high");
+  } finally {
+    off.dispose();
+  }
+
+  const unsupported = harness({ unsupported: true, initialEffort: "high", planActive: true });
+  try {
+    await unsupported.warm();
+    unsupported.send("你好");
+    assert.equal(unsupported.current().reasoningEffort, "high");
+  } finally {
+    unsupported.dispose();
+  }
+});
+
+test("a manual model/effort change pauses only that session and resume works", async () => {
+  const h = harness({ initialEffort: "high" });
+  try {
+    await h.warm();
+    h.manual({ provider: "mock", model: "mock-model", reasoningEffort: "max" });
+    assert.equal(h.store.isPaused("session-1"), true);
+
+    h.send("你好");
+    assert.equal(h.current().reasoningEffort, "max");
+
+    assert.equal(h.engine.resumeSession("session-1"), true);
+    h.send("你好");
+    assert.equal(h.current().reasoningEffort, "low");
+    assert.equal(h.store.isPaused("session-1"), false);
+  } finally {
+    h.dispose();
+  }
+});
+
+test("the plugin's own selection is not mistaken for a manual takeover", async () => {
+  const h = harness({ initialEffort: "high" });
+  try {
+    await h.warm();
+    h.send("请帮我规划一个系统迁移方案");
+    assert.equal(h.current().reasoningEffort, "max");
+    assert.equal(h.store.isPaused("session-1"), false);
+    assert.equal(h.engine.viewFor("session-1").lastDecision.reason, "complex-task");
+  } finally {
+    h.dispose();
+  }
+});
+
+test("busy sessions, queued batches, and subagents are left alone", async () => {
+  const busy = harness({ status: "running" });
+  try {
+    await busy.warm();
+    busy.send("你好");
+    assert.equal(busy.current().reasoningEffort, "high");
+  } finally {
+    busy.dispose();
+  }
+
+  const queued = harness();
+  try {
+    await queued.warm();
+    queued.queue(["你好", "谢谢"]);
+    assert.equal(queued.current().reasoningEffort, "high");
+  } finally {
+    queued.dispose();
+  }
+
+  const child = harness({ nonRoot: true });
+  try {
+    await child.warm();
+    child.send("你好");
+    assert.equal(child.current().reasoningEffort, "high");
+  } finally {
+    child.dispose();
+  }
+});
+
+test("turning auto on clears the current chat's pause and notifies the UI", async () => {
+  const h = harness({ auto: false });
+  try {
+    await h.warm();
+    h.store.pause("session-1");
+    assert.equal(h.store.isPaused("session-1"), true);
+    const before = h.changes();
+    assert.equal(h.engine.toggleAuto("session-1"), true);
+    assert.equal(h.store.auto, true);
+    assert.equal(h.store.isPaused("session-1"), false);
+    assert.ok(h.changes() > before);
+  } finally {
+    h.dispose();
+  }
+});

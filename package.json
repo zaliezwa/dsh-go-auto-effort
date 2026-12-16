@@ -1,0 +1,56 @@
+{
+  "name": "local-auto-effort",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Automatically choose a dsh-go reasoning effort for each user task.",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "engines": {
+    "dsh": ">=0.2.1-rc.2 <0.3.0-0",
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "自动思考",
+      "en": "Auto effort"
+    },
+    "icon": "sparkle",
+    "contributes": {
+      "composer.strip": [
+        {
+          "id": "auto-effort-strip",
+          "icon": "sparkle",
+          "text": {
+            "zh": "思考：自动关",
+            "en": "Thinking: off"
+          },
+          "panel": "auto-effort"
+        }
+      ],
+      "panels": [
+        {
+          "id": "auto-effort",
+          "title": {
+            "zh": "自动思考",
+            "en": "Auto effort"
+          },
+          "icon": "sparkle",
+          "placement": [
+            "session.tab",
+            "features"
+          ]
+        }
+      ]
+    }
+  }
+}
