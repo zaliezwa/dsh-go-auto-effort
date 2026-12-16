@@ -42,7 +42,7 @@
 要求当前 dsh-go 使用 DSH `0.2.1-rc.2` 到 `0.3.0` 之间；已在 DSH 0.2.2-rc.1、dshGo bridge 0.4.0 上开发。引擎的会话与模型选择接口不是 dsh-go 原生插件文档承诺的稳定接口，升级后请先按「兼容性与升级维护」复验。
 
 ```sh
-git clone https://github.com/<your-name>/dsh-go-auto-effort.git
+git clone https://github.com/<你的 GitHub 用户名>/dsh-go-auto-effort.git
 cd dsh-go-auto-effort
 dsh plugin --profile web add "$PWD"
 ```
@@ -76,7 +76,7 @@ dsh plugin --profile web remove local-auto-effort
 
 自检只能发现服务、字段的形状变化，无法发现事件名、事件顺序或语义变化；那类变化可能让自动切档静默不生效。因此每次升级 DSH Go 后仍需按下面的清单真机复验。
 
-2026-12-16 已在 App 1.2.0 真机确认（本次分类、缓存刷新和失败提示修复之前的版本）：面板显示「接口自检：通过」，四档自动切换正常，手动改档后会暂停本会话并可恢复。本次修复后需要重启引擎复验新增的分类和缓存刷新。
+2026-12-16 真机确认：面板显示「接口自检：通过」，四档自动切换正常，手动改档后会暂停本会话并可恢复。同日完成本轮修复复验和 GLM-5.3-Flash 跨模型测试，四档（不思考 / 低 / 高 / 最高）均通过。
 
 ### 升级后复验清单
 
