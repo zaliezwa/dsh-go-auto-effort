@@ -100,3 +100,27 @@ test("a missing engine service leaves the panel readable", () => {
     cleanup();
   }
 });
+
+test("the panel reports a decision skipped while capabilities were loading", () => {
+  const engineView = view({ state: "ready", missing: [] });
+  engineView.lastDecision = { skipped: "loading", at: 1 };
+  const { shared, cleanup } = makeShared(engineView);
+  try {
+    const ui = registered(shared);
+    assert.equal(ui.panelData().lastLine, "最近判断：档位读取中，本轮未调整");
+  } finally {
+    cleanup();
+  }
+});
+
+test("the panel reports a decision skipped after a capability lookup failure", () => {
+  const engineView = view({ state: "ready", missing: [] });
+  engineView.lastDecision = { skipped: "error", at: 1 };
+  const { shared, cleanup } = makeShared(engineView);
+  try {
+    const ui = registered(shared);
+    assert.equal(ui.panelData().lastLine, "最近判断：档位读取失败，本轮未调整");
+  } finally {
+    cleanup();
+  }
+});

@@ -71,17 +71,27 @@ function harness(options = {}) {
     get: (id) => (id === agent.id ? agent : undefined),
   };
 
+  const heldModelInfo = [];
+  const modelInfoFor = (model) => {
+    if (options.unsupported) return { id: model, name: "Mock" };
+    return {
+      id: model,
+      name: "Mock",
+      reasoning: {
+        efforts: options.efforts ?? EFFORTS,
+        defaultEffort: "high",
+      },
+    };
+  };
   const llm = {
-    async resolveModelInfo() {
-      if (options.unsupported) return { id: selection.model, name: "Mock" };
-      return {
-        id: selection.model,
-        name: "Mock",
-        reasoning: {
-          efforts: options.efforts ?? EFFORTS,
-          defaultEffort: "high",
-        },
-      };
+    resolveModelInfo(_provider, model) {
+      const info = modelInfoFor(model);
+      if (options.deferModelInfo === true) {
+        return new Promise((resolve, reject) => {
+          heldModelInfo.push({ resolve: () => resolve(info), reject });
+        });
+      }
+      return Promise.resolve(info);
     },
   };
   if (options.breakLlm === true) delete llm.resolveModelInfo;
@@ -135,6 +145,20 @@ function harness(options = {}) {
     return messages;
   };
   const manual = (next) => agent.model.select(next);
+  const setStatus = (value) => {
+    agent.status = value;
+  };
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const releaseModelInfo = async () => {
+    await settle();
+    for (const entry of heldModelInfo.splice(0)) entry.resolve();
+    await settle();
+  };
+  const rejectModelInfo = async (message = "lookup failed") => {
+    await settle();
+    for (const entry of heldModelInfo.splice(0)) entry.reject(new Error(message));
+    await settle();
+  };
 
   return {
     agent,
@@ -146,7 +170,10 @@ function harness(options = {}) {
     changes: () => changes,
     setPlanMode,
     setCurrent,
+    setStatus,
     manual,
+    releaseModelInfo,
+    rejectModelInfo,
     async warm() {
       await engine.ensureCapabilitiesForSession(agent.id);
     },
@@ -312,6 +339,89 @@ test("a changed agent shape disables auto switching without throwing", async () 
     const contract = h.engine.viewFor("session-1").contract;
     assert.equal(contract.state, "incompatible");
     assert.ok(contract.missing.includes("agent.model.select"));
+  } finally {
+    h.dispose();
+  }
+});
+
+test("a message waiting for capability lookup is applied once it is ready", async () => {
+  const h = harness({ initialEffort: "high", deferModelInfo: true });
+  try {
+    h.send("你好");
+    assert.equal(h.current().reasoningEffort, "high");
+    await h.releaseModelInfo();
+    assert.equal(h.current().reasoningEffort, "off");
+    assert.equal(h.engine.viewFor("session-1").lastDecision.reason, "small-talk");
+    assert.equal(h.store.isPaused("session-1"), false);
+  } finally {
+    h.dispose();
+  }
+});
+
+test("a late capability result never changes a turn that already started", async () => {
+  const h = harness({ initialEffort: "high", deferModelInfo: true });
+  try {
+    h.send("你好");
+    h.setStatus("running");
+    await h.releaseModelInfo();
+    assert.equal(h.current().reasoningEffort, "high");
+    assert.equal(h.engine.viewFor("session-1").lastDecision.skipped, "loading");
+    assert.equal(h.store.isPaused("session-1"), false);
+  } finally {
+    h.dispose();
+  }
+});
+
+test("a failed capability lookup is visible and a later message can retry", async () => {
+  const h = harness({ initialEffort: "high", deferModelInfo: true });
+  try {
+    h.send("你好");
+    await h.rejectModelInfo();
+    assert.equal(h.current().reasoningEffort, "high");
+    assert.equal(h.engine.viewFor("session-1").lastDecision.skipped, "error");
+
+    // Let the cached failure's retry throttle expire.
+    for (const info of h.engine.routeInfo.values()) info.at = 0;
+    h.send("什么是 React？");
+    await h.releaseModelInfo();
+    assert.equal(h.current().reasoningEffort, "low");
+    assert.equal(h.engine.viewFor("session-1").lastDecision.reason, "simple-task");
+  } finally {
+    h.dispose();
+  }
+});
+
+test("auto off, a manual takeover, or a route change drops pending work", async () => {
+  const off = harness({ initialEffort: "high", deferModelInfo: true });
+  try {
+    off.send("你好");
+    off.engine.toggleAuto("session-1");
+    await off.releaseModelInfo();
+    assert.equal(off.current().reasoningEffort, "high");
+  } finally {
+    off.dispose();
+  }
+
+  const manual = harness({ initialEffort: "high", deferModelInfo: true });
+  try {
+    manual.send("你好");
+    manual.manual({ provider: "other", model: "other-model", reasoningEffort: "high" });
+    await manual.releaseModelInfo();
+    assert.deepEqual(manual.current(), { provider: "other", model: "other-model", reasoningEffort: "high" });
+    assert.equal(manual.store.isPaused("session-1"), true);
+  } finally {
+    manual.dispose();
+  }
+});
+
+test("stopping the engine drops pending work without applying it later", async () => {
+  const h = harness({ initialEffort: "high", deferModelInfo: true });
+  try {
+    h.send("你好");
+    h.engine.stop();
+    assert.equal(h.engine.pendingDecisions.size, 0);
+    await h.releaseModelInfo();
+    assert.equal(h.current().reasoningEffort, "high");
   } finally {
     h.dispose();
   }
