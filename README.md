@@ -42,7 +42,7 @@
 要求当前 dsh-go 使用 DSH `0.2.1-rc.2` 到 `0.3.0` 之间；已在 DSH 0.2.2-rc.1、dshGo bridge 0.4.0 上开发。引擎的会话与模型选择接口不是 dsh-go 原生插件文档承诺的稳定接口，升级后请先按「兼容性与升级维护」复验。
 
 ```sh
-git clone https://github.com/<你的 GitHub 用户名>/dsh-go-auto-effort.git
+git clone https://github.com/zaliezwa/dsh-go-auto-effort.git
 cd dsh-go-auto-effort
 dsh plugin --profile web add "$PWD"
 ```
