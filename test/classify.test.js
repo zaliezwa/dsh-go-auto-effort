@@ -2,11 +2,25 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { classifyTask } from "../lib/classify.js";
 
-test("greetings and short simple questions use the low tier", () => {
-  assert.deepEqual(classifyTask({ text: "你好" }), { difficulty: "simple", reason: "simple-task" });
+test("pure greetings and acknowledgements use the trivial tier", () => {
+  assert.deepEqual(classifyTask({ text: "你好" }), { difficulty: "trivial", reason: "small-talk" });
+  assert.deepEqual(classifyTask({ text: "Thanks" }), { difficulty: "trivial", reason: "small-talk" });
+  assert.deepEqual(classifyTask({ text: "好的，谢谢！" }), { difficulty: "trivial", reason: "small-talk" });
+  assert.deepEqual(classifyTask({ text: "OK!" }), { difficulty: "trivial", reason: "small-talk" });
+});
+
+test("short simple questions and text transforms use the simple tier", () => {
   assert.deepEqual(classifyTask({ text: "什么是 React？" }), { difficulty: "simple", reason: "simple-task" });
-  assert.deepEqual(classifyTask({ text: "帮我翻译：I love you" }), { difficulty: "simple", reason: "simple-task" });
-  assert.deepEqual(classifyTask({ text: "Thanks" }), { difficulty: "simple", reason: "simple-task" });
+  assert.deepEqual(classifyTask({ text: "帮我翻译：I love you" }), {
+    difficulty: "simple",
+    reason: "simple-task",
+  });
+});
+
+test("a greeting with real content is not small talk", () => {
+  assert.equal(classifyTask({ text: "你好，今天天气怎么样？" }).difficulty, "simple");
+  assert.equal(classifyTask({ text: "你好，帮我写个脚本" }).difficulty, "normal");
+  assert.equal(classifyTask({ text: "好的，继续" }).difficulty, "normal");
 });
 
 test("plan mode is always the hard tier", () => {
@@ -20,7 +34,7 @@ test("explicit complex requests use the hard tier", () => {
   assert.equal(classifyTask({ text: "Debug the distributed concurrency issue" }).difficulty, "hard");
 });
 
-test("work requests default to high, not low", () => {
+test("work requests default to normal, not simple", () => {
   assert.equal(classifyTask({ text: "帮我修复这个 bug" }).difficulty, "normal");
   assert.equal(classifyTask({ text: "把项目里的测试跑一下" }).difficulty, "normal");
   assert.equal(classifyTask({ text: "What does this code do?" }).difficulty, "normal");
