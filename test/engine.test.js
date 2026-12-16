@@ -9,7 +9,7 @@ import { StateStore } from "../lib/store.js";
 const EFFORTS = [
   { id: "off", name: "Off" },
   { id: "low", name: "Low" },
-  { id: "medium", name: "Medium" },
+  { id: "high", name: "High" },
   { id: "max", name: "Max" },
 ];
 
@@ -28,7 +28,7 @@ function harness(options = {}) {
   let selection = {
     provider: "mock",
     model: "mock-model",
-    reasoningEffort: options.initialEffort ?? "medium",
+    reasoningEffort: options.initialEffort ?? "high",
   };
 
   const session = {
@@ -79,7 +79,7 @@ function harness(options = {}) {
           name: "Mock",
           reasoning: {
             efforts: options.efforts ?? EFFORTS,
-            defaultEffort: "medium",
+            defaultEffort: "high",
           },
         };
       },
@@ -153,7 +153,7 @@ function harness(options = {}) {
 }
 
 test("plan mode selects max, a simple message low, and small talk off", async () => {
-  const h = harness({ initialEffort: "medium" });
+  const h = harness({ initialEffort: "high" });
   try {
     await h.warm();
     h.setPlanMode(true);
@@ -162,7 +162,7 @@ test("plan mode selects max, a simple message low, and small talk off", async ()
     assert.equal(h.store.isPaused("session-1"), false);
 
     h.setPlanMode(false);
-    h.setCurrent({ provider: "mock", model: "mock-model", reasoningEffort: "medium" });
+    h.setCurrent({ provider: "mock", model: "mock-model", reasoningEffort: "high" });
     h.send("帮我翻译：hello");
     assert.equal(h.current().reasoningEffort, "low");
     assert.equal(h.store.isPaused("session-1"), false);
@@ -175,12 +175,12 @@ test("plan mode selects max, a simple message low, and small talk off", async ()
   }
 });
 
-test("normal work uses medium and never changes the model route", async () => {
+test("normal work uses high and never changes the model route", async () => {
   const h = harness({ initialEffort: "low" });
   try {
     await h.warm();
     h.send("帮我修复这个 bug");
-    assert.deepEqual(h.current(), { provider: "mock", model: "mock-model", reasoningEffort: "medium" });
+    assert.deepEqual(h.current(), { provider: "mock", model: "mock-model", reasoningEffort: "high" });
   } finally {
     h.dispose();
   }
@@ -207,7 +207,7 @@ test("auto off or an unsupported model leaves the selection untouched", async ()
 });
 
 test("a manual model/effort change pauses only that session and resume works", async () => {
-  const h = harness({ initialEffort: "medium" });
+  const h = harness({ initialEffort: "high" });
   try {
     await h.warm();
     h.manual({ provider: "mock", model: "mock-model", reasoningEffort: "max" });
@@ -226,7 +226,7 @@ test("a manual model/effort change pauses only that session and resume works", a
 });
 
 test("the plugin's own selection is not mistaken for a manual takeover", async () => {
-  const h = harness({ initialEffort: "medium" });
+  const h = harness({ initialEffort: "high" });
   try {
     await h.warm();
     h.send("请帮我规划一个系统迁移方案");
@@ -243,7 +243,7 @@ test("busy sessions, queued batches, and subagents are left alone", async () => 
   try {
     await busy.warm();
     busy.send("你好");
-    assert.equal(busy.current().reasoningEffort, "medium");
+    assert.equal(busy.current().reasoningEffort, "high");
   } finally {
     busy.dispose();
   }
@@ -252,7 +252,7 @@ test("busy sessions, queued batches, and subagents are left alone", async () => 
   try {
     await queued.warm();
     queued.queue(["你好", "谢谢"]);
-    assert.equal(queued.current().reasoningEffort, "medium");
+    assert.equal(queued.current().reasoningEffort, "high");
   } finally {
     queued.dispose();
   }
@@ -261,7 +261,7 @@ test("busy sessions, queued batches, and subagents are left alone", async () => 
   try {
     await child.warm();
     child.send("你好");
-    assert.equal(child.current().reasoningEffort, "medium");
+    assert.equal(child.current().reasoningEffort, "high");
   } finally {
     child.dispose();
   }
