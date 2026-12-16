@@ -9,6 +9,33 @@ test("pure greetings and acknowledgements use the trivial tier", () => {
   assert.deepEqual(classifyTask({ text: "OK!" }), { difficulty: "trivial", reason: "small-talk" });
 });
 
+test("common social variants use the trivial tier", () => {
+  for (const text of [
+    "谢谢你",
+    "感谢您",
+    "多谢了",
+    "早上好",
+    "上午好",
+    "晚上好",
+    "没问题",
+    "没事",
+    "可以",
+    "行",
+    "知道了",
+    "明白了",
+    "太棒了",
+    "赞",
+    "辛苦了",
+    "thanks a lot",
+    "Thank you so much",
+    "How are you?",
+    "Good morning",
+    "No problem",
+  ]) {
+    assert.deepEqual(classifyTask({ text }), { difficulty: "trivial", reason: "small-talk" }, text);
+  }
+});
+
 test("short simple questions and text transforms use the simple tier", () => {
   assert.deepEqual(classifyTask({ text: "什么是 React？" }), { difficulty: "simple", reason: "simple-task" });
   assert.deepEqual(classifyTask({ text: "帮我翻译：I love you" }), {
@@ -63,6 +90,36 @@ test("self-contained simple questions and transforms stay low", () => {
   assert.equal(classifyTask({ text: "Why is the sky blue?" }).difficulty, "simple");
   assert.equal(classifyTask({ text: "How do I center a div?" }).difficulty, "simple");
   assert.equal(classifyTask({ text: "帮我翻译：I love you" }).difficulty, "simple");
+});
+
+test("self-contained questions without a question word at the start stay low", () => {
+  for (const text of [
+    "React是什么",
+    "React 是什么",
+    "现在几点",
+    "今天星期几",
+    "1+1等于几",
+    "水的沸点是多少",
+    "你是谁",
+    "你叫什么名字",
+    "几点开门",
+  ]) {
+    assert.equal(classifyTask({ text }).difficulty, "simple", text);
+  }
+});
+
+test("long social runs and emoji separators stay fast and correct", () => {
+  assert.equal(classifyTask({ text: "哈".repeat(300) }).difficulty, "trivial");
+  assert.equal(classifyTask({ text: `${"哈".repeat(300)}x` }).difficulty, "normal");
+  assert.equal(classifyTask({ text: "你好👍" }).difficulty, "trivial");
+  assert.equal(classifyTask({ text: "谢谢😊" }).difficulty, "trivial");
+});
+
+test("greetings with a real request or follow-up stay above the trivial tier", () => {
+  assert.equal(classifyTask({ text: "谢谢你，帮我修一下" }).difficulty, "normal");
+  assert.equal(classifyTask({ text: "早上好，帮我写个脚本" }).difficulty, "normal");
+  assert.equal(classifyTask({ text: "好的，继续" }).difficulty, "normal");
+  assert.equal(classifyTask({ text: "早上好，今天天气怎么样？" }).difficulty, "simple");
 });
 
 test("failure words are conservative even in definitions", () => {

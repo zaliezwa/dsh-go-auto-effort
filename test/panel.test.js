@@ -124,3 +124,39 @@ test("the panel reports a decision skipped after a capability lookup failure", (
     cleanup();
   }
 });
+
+test("the panel distinguishes a failed switch from a no-op", () => {
+  const failedView = view({ state: "ready", missing: [] });
+  failedView.lastDecision = {
+    reason: "normal-task",
+    effortId: "high",
+    effortName: "High",
+    applied: false,
+    failed: true,
+    at: 1,
+  };
+  const failed = makeShared(failedView);
+  try {
+    const ui = registered(failed.shared);
+    assert.equal(ui.panelData().lastLine, "最近判断：普通任务 → 高（切换失败）");
+  } finally {
+    failed.cleanup();
+  }
+
+  const noopView = view({ state: "ready", missing: [] });
+  noopView.lastDecision = {
+    reason: "normal-task",
+    effortId: "high",
+    effortName: "High",
+    applied: false,
+    failed: false,
+    at: 1,
+  };
+  const noop = makeShared(noopView);
+  try {
+    const ui = registered(noop.shared);
+    assert.equal(ui.panelData().lastLine, "最近判断：普通任务 → 高（无需切换）");
+  } finally {
+    noop.cleanup();
+  }
+});

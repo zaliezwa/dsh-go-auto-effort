@@ -47,6 +47,7 @@ function harness(options = {}) {
     model: {
       current: () => ({ ...selection }),
       select(next) {
+        if (options.failSelect === true) throw new Error("select failed");
         if (
           next.provider === selection.provider &&
           next.model === selection.model &&
@@ -83,8 +84,10 @@ function harness(options = {}) {
       },
     };
   };
+  let resolveCount = 0;
   const llm = {
     resolveModelInfo(_provider, model) {
+      resolveCount += 1;
       const info = modelInfoFor(model);
       if (options.deferModelInfo === true) {
         return new Promise((resolve, reject) => {
@@ -148,6 +151,10 @@ function harness(options = {}) {
   const setStatus = (value) => {
     agent.status = value;
   };
+  const setEfforts = (value) => {
+    options.efforts = value;
+  };
+  const emitEvent = (name, ...args) => emit(name, ...args);
   const settle = () => new Promise((resolve) => setImmediate(resolve));
   const releaseModelInfo = async () => {
     await settle();
@@ -171,6 +178,11 @@ function harness(options = {}) {
     setPlanMode,
     setCurrent,
     setStatus,
+    setEfforts,
+    emitEvent,
+    settle,
+    heldModelInfo,
+    resolveCount: () => resolveCount,
     manual,
     releaseModelInfo,
     rejectModelInfo,
@@ -424,6 +436,82 @@ test("stopping the engine drops pending work without applying it later", async (
     assert.equal(h.current().reasoningEffort, "high");
   } finally {
     h.dispose();
+  }
+});
+
+test("adapter updates refresh cached model capabilities", async () => {
+  const h = harness({ initialEffort: "high" });
+  try {
+    await h.warm();
+    assert.deepEqual(
+      h.engine.viewFor("session-1").routeInfo.efforts.map((effort) => effort.id),
+      ["off", "low", "high", "max"],
+    );
+    h.setEfforts([
+      { id: "off", name: "Off" },
+      { id: "low", name: "Low" },
+    ]);
+    h.emitEvent("llm/adapters-updated");
+    await h.settle();
+    assert.deepEqual(
+      h.engine.viewFor("session-1").routeInfo.efforts.map((effort) => effort.id),
+      ["off", "low"],
+    );
+    assert.equal(h.resolveCount(), 2);
+  } finally {
+    h.dispose();
+  }
+});
+
+test("a stale capability result cannot overwrite a refreshed route", async () => {
+  const h = harness({ initialEffort: "high", deferModelInfo: true });
+  try {
+    h.send("你好");
+    await h.settle();
+    assert.equal(h.heldModelInfo.length, 1);
+    h.setEfforts([
+      { id: "off", name: "Off" },
+      { id: "low", name: "Low" },
+    ]);
+    h.emitEvent("llm/adapters-updated");
+    await h.settle();
+    assert.equal(h.heldModelInfo.length, 2);
+    h.heldModelInfo[1].resolve();
+    await h.settle();
+    h.heldModelInfo[0].resolve();
+    await h.settle();
+    assert.deepEqual(
+      h.engine.viewFor("session-1").routeInfo.efforts.map((effort) => effort.id),
+      ["off", "low"],
+    );
+  } finally {
+    h.dispose();
+  }
+});
+
+test("a failed effort selection is recorded separately from a no-op", async () => {
+  const failed = harness({ initialEffort: "low", failSelect: true });
+  try {
+    await failed.warm();
+    failed.send("帮我修复这个 bug");
+    assert.equal(failed.current().reasoningEffort, "low");
+    const decision = failed.engine.viewFor("session-1").lastDecision;
+    assert.equal(decision.applied, false);
+    assert.equal(decision.failed, true);
+    assert.equal(failed.store.isPaused("session-1"), false);
+  } finally {
+    failed.dispose();
+  }
+
+  const noop = harness({ initialEffort: "high" });
+  try {
+    await noop.warm();
+    noop.send("帮我修复这个 bug");
+    const decision = noop.engine.viewFor("session-1").lastDecision;
+    assert.equal(decision.applied, false);
+    assert.equal(decision.failed, false);
+  } finally {
+    noop.dispose();
   }
 });
 
