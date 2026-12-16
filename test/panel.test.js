@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { registerUi } from "../lib/panel.js";
+import { StateStore } from "../lib/store.js";
+
+function registered(shared) {
+  let stripText;
+  let panelData;
+  const ctx = {
+    dshGo: {
+      strip(_id, handler) {
+        handler({ sessionId: "session-1" }, (view) => {
+          stripText = view.text;
+        }, { locale: "zh-CN" });
+        return () => {};
+      },
+      panel(_id, config) {
+        config.data({ sessionId: "session-1" }, (data) => {
+          panelData = data;
+        }, { locale: "zh-CN" });
+      },
+    },
+  };
+  registerUi(ctx, shared);
+  return { stripText: () => stripText, panelData: () => panelData };
+}
+
+function view(contract) {
+  return {
+    auto: true,
+    paused: false,
+    agentExists: true,
+    managed: true,
+    selection: { provider: "mock", model: "mock-model", reasoningEffort: "high" },
+    routeInfo: {
+      status: "ready",
+      efforts: [{ id: "off", name: "Off" }, { id: "high", name: "High" }],
+      defaultEffort: "high",
+    },
+    lastDecision: undefined,
+    storeError: "",
+    contract,
+  };
+}
+
+function makeShared(engineView) {
+  const dir = mkdtempSync(join(tmpdir(), "auto-effort-panel-"));
+  const store = new StateStore(join(dir, "state.json"));
+  store.setAuto(true);
+  const shared = {
+    store,
+    engine: engineView === undefined ? null : {
+      viewFor: () => engineView,
+      ensureCapabilitiesForSession() {},
+    },
+    subscriptions: new Set(),
+    notify() {},
+  };
+  return { shared, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test("the panel shows the engine interface check as passed", () => {
+  const { shared, cleanup } = makeShared(view({ state: "ready", missing: [] }));
+  try {
+    const ui = registered(shared);
+    assert.equal(ui.stripText(), "思考：自动·高");
+    assert.equal(ui.panelData().compatLine, "接口自检：通过");
+    assert.equal(ui.panelData().sessionLine, "本会话：下一轮自动选择");
+  } finally {
+    cleanup();
+  }
+});
+
+test("an incompatible engine is visible and disables the status", () => {
+  const { shared, cleanup } = makeShared(
+    view({ state: "incompatible", missing: ["agent.model.select"] }),
+  );
+  try {
+    const ui = registered(shared);
+    assert.equal(ui.stripText(), "思考：接口不兼容");
+    assert.equal(ui.panelData().compatLine, "接口自检：未通过，自动切档已停用");
+    assert.match(ui.panelData().sessionLine, /接口不兼容/);
+    assert.match(ui.panelData().hintLine, /agent\.model\.select/);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a missing engine service leaves the panel readable", () => {
+  const { shared, cleanup } = makeShared(undefined);
+  try {
+    const ui = registered(shared);
+    assert.equal(ui.stripText(), "思考：自动");
+    assert.equal(ui.panelData().compatLine, "接口自检：引擎尚未就绪");
+    assert.equal(ui.panelData().sessionLine, "本会话：对话尚未加载");
+  } finally {
+    cleanup();
+  }
+});

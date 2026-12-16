@@ -59,7 +59,9 @@ function harness(options = {}) {
           model: next.model,
           ...(next.reasoningEffort === undefined ? {} : { reasoningEffort: next.reasoningEffort }),
         };
-        emit("session/event", session, { type: "model/selection", data: { ...selection } });
+        if (options.suppressSelectionEvents !== true) {
+          emit("session/event", session, { type: "model/selection", data: { ...selection } });
+        }
       },
     },
   };
@@ -69,21 +71,24 @@ function harness(options = {}) {
     get: (id) => (id === agent.id ? agent : undefined),
   };
 
+  const llm = {
+    async resolveModelInfo() {
+      if (options.unsupported) return { id: selection.model, name: "Mock" };
+      return {
+        id: selection.model,
+        name: "Mock",
+        reasoning: {
+          efforts: options.efforts ?? EFFORTS,
+          defaultEffort: "high",
+        },
+      };
+    },
+  };
+  if (options.breakLlm === true) delete llm.resolveModelInfo;
+
   const ctx = {
     agents: agentsService,
-    llm: {
-      async resolveModelInfo() {
-        if (options.unsupported) return { id: selection.model, name: "Mock" };
-        return {
-          id: selection.model,
-          name: "Mock",
-          reasoning: {
-            efforts: options.efforts ?? EFFORTS,
-            defaultEffort: "high",
-          },
-        };
-      },
-    },
+    llm,
     get: () => undefined,
     on(name, listener) {
       const set = listeners.get(name) ?? new Set();
@@ -278,6 +283,52 @@ test("turning auto on clears the current chat's pause and notifies the UI", asyn
     assert.equal(h.store.auto, true);
     assert.equal(h.store.isPaused("session-1"), false);
     assert.ok(h.changes() > before);
+  } finally {
+    h.dispose();
+  }
+});
+
+test("a missing engine method disables auto switching instead of failing silently", () => {
+  const h = harness({ breakLlm: true, initialEffort: "high" });
+  try {
+    assert.deepEqual(h.engine.viewFor("session-1").contract, {
+      state: "incompatible",
+      missing: ["ctx.llm.resolveModelInfo"],
+    });
+    h.send("你好");
+    assert.equal(h.current().reasoningEffort, "high");
+  } finally {
+    h.dispose();
+  }
+});
+
+test("a changed agent shape disables auto switching without throwing", async () => {
+  const h = harness({ initialEffort: "high" });
+  try {
+    await h.warm();
+    delete h.agent.model.select;
+    h.send("你好");
+    assert.equal(h.current().reasoningEffort, "high");
+    const contract = h.engine.viewFor("session-1").contract;
+    assert.equal(contract.state, "incompatible");
+    assert.ok(contract.missing.includes("agent.model.select"));
+  } finally {
+    h.dispose();
+  }
+});
+
+test("a manual change still pauses auto when selection events stop arriving", async () => {
+  const h = harness({ suppressSelectionEvents: true, initialEffort: "high" });
+  try {
+    await h.warm();
+    h.send("你好");
+    assert.equal(h.current().reasoningEffort, "off");
+    h.manual({ provider: "mock", model: "mock-model", reasoningEffort: "max" });
+    assert.equal(h.store.isPaused("session-1"), false);
+
+    h.send("谢谢");
+    assert.equal(h.current().reasoningEffort, "max");
+    assert.equal(h.store.isPaused("session-1"), true);
   } finally {
     h.dispose();
   }

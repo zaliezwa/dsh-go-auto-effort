@@ -134,6 +134,7 @@
     <path d="M68 166 l4 12 12 4 -12 4 -4 12 -4 -12 -12 -4 12 -4 z" fill="#5eead4"/>
     <text x="110" y="177" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="19" font-weight="600" fill="#f0f4fa">自动思考：已开启</text>
     <text x="110" y="205" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="13.5" fill="#9aabc2">本会话：下一轮自动选择</text>
+    <text x="110" y="231" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="13.5" fill="#7f8fa6">接口自检：通过</text>
 
     <!-- details -->
     <rect x="22" y="256" width="346" height="144" rx="22" fill="#0f1723" stroke="#1b2739"/>
