@@ -7,9 +7,9 @@ const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url),
 const patch = readFileSync(new URL("../cordis.patch.yml", import.meta.url), "utf8");
 
 test("package, patch, and entry names agree", () => {
-  assert.equal(pkg.name, "local-auto-effort");
-  assert.equal(entryName, "local-auto-effort");
-  assert.match(patch, /name: local-auto-effort\b/);
+  assert.equal(pkg.name, "dsh-go-auto-effort");
+  assert.equal(entryName, "dsh-go-auto-effort");
+  assert.match(patch, /name: dsh-go-auto-effort\b/);
 });
 
 test("native manifest stays within the tiny surface area", () => {

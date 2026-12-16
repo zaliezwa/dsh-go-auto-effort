@@ -1,9 +1,30 @@
 {
-  "name": "local-auto-effort",
+  "name": "dsh-go-auto-effort",
   "version": "0.1.0",
-  "private": true,
   "description": "Automatically choose a dsh-go reasoning effort for each user task.",
   "license": "MIT",
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE",
+    "assets"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zaliezwa/dsh-go-auto-effort.git"
+  },
+  "homepage": "https://github.com/zaliezwa/dsh-go-auto-effort#readme",
+  "bugs": {
+    "url": "https://github.com/zaliezwa/dsh-go-auto-effort/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "dsh-go",
+    "auto-effort",
+    "reasoning-effort"
+  ],
   "type": "module",
   "main": "lib/index.js",
   "engines": {

@@ -1,4 +1,4 @@
 # Local dsh-go plugin. The name must match package.json and lib/index.js.
 - insert:
-    - id: local-auto-effort
-      name: local-auto-effort
+    - id: dsh-go-auto-effort
+      name: dsh-go-auto-effort

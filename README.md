@@ -52,10 +52,10 @@ dsh plugin --profile web add "$PWD"
 卸载：
 
 ```sh
-dsh plugin --profile web remove local-auto-effort
+dsh plugin --profile web remove dsh-go-auto-effort
 ```
 
-卸载后插件目录可删；运行状态文件在 `$DSH_HOME/dsh-go/local-auto-effort/state.json`，确认不再需要后可手动删除。
+卸载后插件目录可删；运行状态文件在 `$DSH_HOME/dsh-go/dsh-go-auto-effort/state.json`，确认不再需要后可手动删除。
 
 ## 兼容性与升级维护
 
@@ -80,7 +80,7 @@ dsh plugin --profile web remove local-auto-effort
 
 ### 升级后复验清单
 
-1. 升级前确认仓库可回滚，并保留一份 `$DSH_HOME/dsh-go/local-auto-effort/state.json`。重装 App 或清除 App 数据会丢失 `~/.dsh`，需要另外备份插件仓库。
+1. 升级前确认仓库可回滚，并保留一份 `$DSH_HOME/dsh-go/dsh-go-auto-effort/state.json`。重装 App 或清除 App 数据会丢失 `~/.dsh`，需要另外备份插件仓库。
 2. 重启引擎后打开「自动思考」面板，确认「接口自检：通过」。
 3. 打开自动模式，依次验证：
    - 「你好」→ 不思考；
