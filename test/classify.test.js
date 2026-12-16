@@ -52,6 +52,23 @@ test("attachments, context references, and code keep the effort up", () => {
   assert.equal(classifyTask({ text: "请检查 ```const x = 1```" }).difficulty, "normal");
 });
 
+test("context-dependent follow-ups stay at normal instead of low", () => {
+  for (const text of ["为什么这里报错？", "哪里错了？", "Why does this fail?", "它为什么不动了？"]) {
+    assert.equal(classifyTask({ text }).difficulty, "normal", text);
+  }
+});
+
+test("self-contained simple questions and transforms stay low", () => {
+  assert.equal(classifyTask({ text: "什么是 React？" }).difficulty, "simple");
+  assert.equal(classifyTask({ text: "Why is the sky blue?" }).difficulty, "simple");
+  assert.equal(classifyTask({ text: "How do I center a div?" }).difficulty, "simple");
+  assert.equal(classifyTask({ text: "帮我翻译：I love you" }).difficulty, "simple");
+});
+
+test("failure words are conservative even in definitions", () => {
+  assert.equal(classifyTask({ text: "What is an error?" }).difficulty, "normal");
+});
+
 test("a complex topic in a short factual question does not become low", () => {
   assert.equal(classifyTask({ text: "什么是分布式系统？" }).difficulty, "normal");
   assert.equal(classifyTask({ text: "What is a distributed system?" }).difficulty, "normal");
