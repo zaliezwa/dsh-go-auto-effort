@@ -33,7 +33,11 @@ function harness(options = {}) {
 
   const session = {
     id: "session-1",
-    header: {},
+    header: options.subagent
+      ? { origin: "subagent" }
+      : options.delegationDepth
+        ? { delegationDepth: 1 }
+        : {},
     requestHeader: () => ({ config: { ...selection } }),
   };
 
@@ -67,10 +71,15 @@ function harness(options = {}) {
     },
   };
 
-  const agentsService = {
-    roots: () => (options.nonRoot ? [] : [agent]),
-    get: (id) => (id === agent.id ? agent : undefined),
-  };
+  const agentsService = options.legacyRoots
+    ? {
+        roots: () => [agent],
+        get: (id) => (id === agent.id ? agent : undefined),
+      }
+    : {
+        list: () => [agent],
+        get: (id) => (id === agent.id ? agent : undefined),
+      };
 
   const heldModelInfo = [];
   const modelInfoFor = (model) => {
@@ -301,13 +310,33 @@ test("busy sessions, queued batches, and subagents are left alone", async () => 
     queued.dispose();
   }
 
-  const child = harness({ nonRoot: true });
+  const child = harness({ subagent: true });
   try {
     await child.warm();
     child.send("你好");
     assert.equal(child.current().reasoningEffort, "high");
   } finally {
     child.dispose();
+  }
+
+  const delegated = harness({ delegationDepth: true });
+  try {
+    await delegated.warm();
+    delegated.send("你好");
+    assert.equal(delegated.current().reasoningEffort, "high");
+  } finally {
+    delegated.dispose();
+  }
+});
+
+test("the legacy 0.2 agents.roots registry still works", async () => {
+  const h = harness({ legacyRoots: true, initialEffort: "high" });
+  try {
+    await h.warm();
+    h.send("你好");
+    assert.equal(h.current().reasoningEffort, "off");
+  } finally {
+    h.dispose();
   }
 });
 

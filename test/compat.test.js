@@ -6,7 +6,7 @@ function engineCtx() {
   return {
     on: () => () => {},
     agents: {
-      roots: () => [],
+      list: () => [],
       get: () => undefined,
     },
     llm: {
@@ -19,7 +19,7 @@ function agent() {
   return {
     id: "session-1",
     status: "idle",
-    session: { id: "session-1" },
+    session: { id: "session-1", header: {} },
     inbox: { nextTurn: [] },
     model: {
       current: () => undefined,
@@ -33,6 +33,13 @@ test("the current engine shape passes the contract check", () => {
   assert.deepEqual(checkAgentContract(agent()), { ok: true, missing: [] });
 });
 
+test("the legacy 0.2 roots registry passes too", () => {
+  const ctx = engineCtx();
+  delete ctx.agents.list;
+  ctx.agents.roots = () => [];
+  assert.deepEqual(checkEngineContract(ctx), { ok: true, missing: [] });
+});
+
 test("every missing engine capability is named", () => {
   const check = checkEngineContract({
     agents: {},
@@ -41,7 +48,7 @@ test("every missing engine capability is named", () => {
   assert.equal(check.ok, false);
   assert.deepEqual(check.missing, [
     "ctx.on",
-    "ctx.agents.roots",
+    "ctx.agents.list",
     "ctx.agents.get",
     "ctx.llm.resolveModelInfo",
   ]);
@@ -60,6 +67,7 @@ test("a changed agent shape is reported field by field", () => {
     "agent.id",
     "agent.status",
     "agent.session.id",
+    "agent.session.header",
     "agent.model.current",
     "agent.model.select",
     "agent.inbox.nextTurn",
