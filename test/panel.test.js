@@ -41,6 +41,7 @@ function view(contract) {
       defaultEffort: "high",
     },
     lastDecision: undefined,
+    judging: false,
     storeError: "",
     contract,
   };
@@ -96,6 +97,7 @@ test("a missing engine service leaves the panel readable", () => {
     assert.equal(ui.stripText(), "思考：自动");
     assert.equal(ui.panelData().compatLine, "接口自检：引擎尚未就绪");
     assert.equal(ui.panelData().sessionLine, "本会话：对话尚未加载");
+    assert.equal(ui.panelData().levelLine, "当前思考档位：未知");
   } finally {
     cleanup();
   }
@@ -158,5 +160,53 @@ test("the panel distinguishes a failed switch from a no-op", () => {
     assert.equal(ui.panelData().lastLine, "最近判断：普通任务 → 高（无需切换）");
   } finally {
     noop.cleanup();
+  }
+});
+
+test("the panel shows the judge's step count and helper-agent suggestion", () => {
+  const engineView = view({ state: "ready", missing: [] });
+  engineView.lastDecision = {
+    reason: "model-judge",
+    effortId: "high",
+    effortName: "High",
+    applied: true,
+    failed: false,
+    router: "judge",
+    stepCount: 3,
+    agentCount: 1,
+    at: 1,
+  };
+  const { shared, cleanup } = makeShared(engineView);
+  try {
+    const ui = registered(shared);
+    assert.equal(ui.panelData().lastLine, "最近判断：模型判断 → 高 · 3 步 · 建议子代理 1");
+  } finally {
+    cleanup();
+  }
+});
+
+test("the panel marks a fallback decision and a judge in progress", () => {
+  const engineView = view({ state: "ready", missing: [] });
+  engineView.lastDecision = {
+    reason: "normal-task",
+    effortId: "high",
+    effortName: "High",
+    applied: true,
+    failed: false,
+    router: "fallback",
+    judgeError: "JUDGE_TIMEOUT",
+    at: 1,
+  };
+  const { shared, cleanup } = makeShared(engineView);
+  try {
+    const ui = registered(shared);
+    assert.equal(ui.panelData().lastLine, "最近判断：普通任务 → 高 · 判断失败，已按规则兜底");
+
+    engineView.judging = true;
+    const judgingUi = registered(shared);
+    assert.equal(judgingUi.panelData().sessionLine, "本会话：正在判断本轮…");
+    assert.equal(judgingUi.stripText(), "思考：自动·判断中");
+  } finally {
+    cleanup();
   }
 });

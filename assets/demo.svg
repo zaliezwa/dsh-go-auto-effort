@@ -35,11 +35,11 @@
     <path d="M199 58 l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4 z" fill="#5eead4"/>
     <text x="220" y="73" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="15" fill="#7de3d1" letter-spacing="0.5">dsh-go 原生插件</text>
     <text x="190" y="124" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="44" font-weight="700" fill="#f4f7fb">自动思考</text>
-    <text x="190" y="160" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="18" fill="#93a0b5">收到任务时自动选择合适的思考档位；只调整本会话，不换模型，也不额外调用模型。</text>
-    <g transform="translate(900,76)">
-      <rect width="190" height="40" rx="20" fill="#10201f" stroke="#1d4a46"/>
+    <text x="190" y="160" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="18" fill="#93a0b5">收到任务时先判断复杂度和步骤，再按步骤数调整本会话的思考档位；不换模型。</text>
+    <g transform="translate(790,76)">
+      <rect width="280" height="40" rx="20" fill="#10201f" stroke="#1d4a46"/>
       <circle cx="24" cy="20" r="5" fill="#34d399"/>
-      <text x="40" y="25" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="14" fill="#9ad8cd">本地规则 · 零额外调用</text>
+      <text x="40" y="25" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="14" fill="#9ad8cd">当前模型低档优先 · 不改模型</text>
     </g>
   </g>
 
@@ -141,7 +141,7 @@
     <text x="40" y="292" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="14" fill="#aab7cb">模型档位：不思考 / 低 / 高 / 最高</text>
     <line x1="40" y1="309" x2="350" y2="309" stroke="#1b283a"/>
     <text x="40" y="338" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="16" font-weight="500" fill="#e8edf5">当前思考档位：高</text>
-    <text x="40" y="372" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="14" fill="#aab7cb">最近判断：普通任务 → 高</text>
+    <text x="40" y="372" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="12" fill="#aab7cb">最近判断：模型判断 → 高 · 2 步 · 建议子代理 1</text>
 
     <!-- actions -->
     <rect x="22" y="424" width="346" height="52" rx="26" fill="#4f8cff"/>
@@ -154,9 +154,10 @@
     <text x="263" y="520" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="15" font-weight="500" fill="#bdc8d9">恢复本会话</text>
 
     <!-- hint -->
-    <text x="28" y="582" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="12" fill="#75849a">自动只改本会话的思考档位，不改模型；</text>
-    <text x="28" y="602" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="12" fill="#75849a">在 App 中手动选档后，本会话会暂停自动，</text>
-    <text x="28" y="622" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="12" fill="#75849a">直到恢复。只处理空闲对话的下一条消息。</text>
+    <text x="28" y="582" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="12" fill="#75849a">自动先用当前模型较低档判断复杂度并拆步骤，</text>
+    <text x="28" y="602" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="12" fill="#75849a">再按步骤数调整思考档位，不改模型；</text>
+    <text x="28" y="622" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="12" fill="#75849a">子代理数量只是建议，由主代理决定。手动</text>
+    <text x="28" y="642" font-family="Noto Sans CJK SC, Noto Sans, sans-serif" font-size="12" fill="#75849a">选档后本会话暂停自动。只处理空闲下一条消息。</text>
 
     <rect x="135" y="698" width="120" height="4" rx="2" fill="#3f4b5e"/>
   </g>

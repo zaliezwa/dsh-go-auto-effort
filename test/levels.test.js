@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chooseEffort, effortName, usableEfforts } from "../lib/levels.js";
+import { chooseEffort, effortName, judgeEffort, usableEfforts } from "../lib/levels.js";
 
 const deepseek = [
   { id: "off", name: "Off" },
@@ -75,4 +75,12 @@ test("provider display names are retained", () => {
   assert.equal(effortName(deepseek, "max"), "Max");
   assert.equal(effortName(deepseek, "missing"), "missing");
   assert.equal(effortName(undefined, "max"), undefined);
+});
+
+test("the judge prefers low, then off, and otherwise omits the effort", () => {
+  assert.equal(judgeEffort(deepseek).id, "low");
+  assert.equal(judgeEffort([{ id: "off", name: "Off" }, { id: "high", name: "High" }]).id, "off");
+  assert.equal(judgeEffort([{ id: "off", name: "不思考" }]).id, "off");
+  assert.equal(judgeEffort([{ id: "high", name: "High" }, { id: "max", name: "Max" }]), undefined);
+  assert.equal(judgeEffort(undefined), undefined);
 });

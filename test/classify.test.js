@@ -115,6 +115,12 @@ test("long social runs and emoji separators stay fast and correct", () => {
   assert.equal(classifyTask({ text: "谢谢😊" }).difficulty, "trivial");
 });
 
+test("format characters inside emoji sequences and around greetings are separators", () => {
+  for (const text of ["你好👨‍👩‍👧", "你好\u200b", "\ufeff你好", "谢谢👩‍❤️‍👨"]) {
+    assert.deepEqual(classifyTask({ text }), { difficulty: "trivial", reason: "small-talk" }, text);
+  }
+});
+
 test("greetings with a real request or follow-up stay above the trivial tier", () => {
   assert.equal(classifyTask({ text: "谢谢你，帮我修一下" }).difficulty, "normal");
   assert.equal(classifyTask({ text: "早上好，帮我写个脚本" }).difficulty, "normal");

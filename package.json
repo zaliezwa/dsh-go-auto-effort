@@ -1,7 +1,7 @@
 {
   "name": "dsh-go-auto-effort",
-  "version": "0.1.1",
-  "description": "Automatically choose a dsh-go reasoning effort for each user task.",
+  "version": "0.2.0",
+  "description": "Judge each eligible dsh-go task's complexity and steps, then choose a reasoning effort and suggest helper subagents.",
   "license": "MIT",
   "files": [
     "lib",
